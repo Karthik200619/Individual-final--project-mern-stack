@@ -485,9 +485,15 @@ UserApi.get('/items', async (req, res) => {
             const campusSellerIds = await UserModel.find({
                 campus: new mongoose.Types.ObjectId(campusId)
             }).distinct('_id');
-            match.seller = match.seller
-                ? { $in: campusSellerIds, $ne: match.seller.$ne }
-                : { $in: campusSellerIds };
+
+            if (sellerId) {
+                const belongsToCampus = campusSellerIds.some(id => id.toString() === sellerId);
+                if (!belongsToCampus) match._id = { $in: [] };
+            } else {
+                const excludedSeller = match.seller?.$ne;
+                match.seller = { $in: campusSellerIds };
+                if (excludedSeller) match.seller.$ne = excludedSeller;
+            }
         }
 
         if (after) match._id = { $lt: new mongoose.Types.ObjectId(after) };
