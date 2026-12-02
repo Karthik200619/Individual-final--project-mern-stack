@@ -419,127 +419,106 @@ UserApi.delete('/deleteitem/:itemId', VerifyToken, async (req, res) => {
 // get all items (approved only, excluding current user's own items when logged in) with offset + cursor pagination and optional filters
 UserApi.get('/items', async (req, res) => {
     try {
-        const page = Math.max(parseInt(req.query.page, 10) || 1, 1)
-        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 18, 6), 48)
-        const search = (req.query.search || '').trim()
-        const category = req.query.category || 'ALL'
-        const minPrice = parseFloat(req.query.minPrice)
-        const maxPrice = parseFloat(req.query.maxPrice)
-        const campusId = req.query.campusId || 'ALL'
-        const sortBy = req.query.sortBy || 'newest'
-        const sellerId = req.query.sellerId
-        const after = req.query.after  // ← cursor: last item _id from previous load
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 18, 1), 48);
+        const search = String(req.query.search || '').trim();
+        const category = req.query.category || 'ALL';
+        const minPrice = req.query.minPrice === '' || req.query.minPrice === undefined ? NaN : Number(req.query.minPrice);
+        const maxPrice = req.query.maxPrice === '' || req.query.maxPrice === undefined ? NaN : Number(req.query.maxPrice);
+        const campusId = req.query.campusId || 'ALL';
+        const sortBy = req.query.sortBy || 'newest';
+        const sellerId = req.query.sellerId;
+        const after = req.query.after;
 
-        let currentUserId = null
-        const token = req.cookies?.token
-        if (token) {
-            try {
-                const payload = jwt.verify(token, process.env.JWT_SECRET)
-                currentUserId = payload.id
-            } catch (err) {
-                currentUserId = null
+        if (!Number.isNaN(minPrice) && (!Number.isFinite(minPrice) || minPrice < 0)) {
+            return res.status(400).json({ message: 'Invalid minimum price' });
+        }
+        if (!Number.isNaN(maxPrice) && (!Number.isFinite(maxPrice) || maxPrice < 0)) {
+            return res.status(400).json({ message: 'Invalid maximum price' });
+        }
+        if (sellerId && !mongoose.Types.ObjectId.isValid(sellerId)) {
+            return res.status(400).json({ message: 'Invalid seller id' });
+        }
+        if (campusId !== 'ALL' && !mongoose.Types.ObjectId.isValid(campusId)) {
+            return res.status(400).json({ message: 'Invalid campus id' });
+        }
+        if (after && !mongoose.Types.ObjectId.isValid(after)) {
+            return res.status(400).json({ message: 'Invalid pagination cursor' });
+        }
+
+        // The public marketplace must return approved listings from other sellers.
+        // Use Mongoose populate rather than an aggregation $lookup/$unwind so a
+        // seller join cannot silently remove an otherwise valid approved item.
+        const match = { isActive: true };
+
+        if (sellerId) {
+            match.seller = new mongoose.Types.ObjectId(sellerId);
+        } else {
+            const token = req.cookies?.token;
+            if (token) {
+                try {
+                    const payload = jwt.verify(token, process.env.JWT_SECRET);
+                    if (payload.id && mongoose.Types.ObjectId.isValid(payload.id)) {
+                        match.seller = { $ne: new mongoose.Types.ObjectId(payload.id) };
+                    }
+                } catch (err) {
+                    // An expired/invalid optional cookie should not prevent public browsing.
+                }
             }
         }
 
-        const match = { isActive: true }
-
-        // ── Cursor support (UserHome "Load More") ──────────────────────────────
-        if (after && mongoose.Types.ObjectId.isValid(after)) {
-            match._id = { $lt: new mongoose.Types.ObjectId(after) }
-        }
-
-        if (sellerId) {
-            match.seller = new mongoose.Types.ObjectId(sellerId)
-        } else if (currentUserId) {
-            match.seller = { $ne: new mongoose.Types.ObjectId(currentUserId) }
-        }
-
         if (search) {
+            const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             match.$or = [
-                { title: { $regex: search, $options: 'i' } },
-                { description: { $regex: search, $options: 'i' } }
-            ]
+                { title: { $regex: escapedSearch, $options: 'i' } },
+                { description: { $regex: escapedSearch, $options: 'i' } }
+            ];
         }
-
-        if (category !== 'ALL') {
-            match.category = category
-        }
-
+        if (category !== 'ALL') match.category = category;
         if (!Number.isNaN(minPrice) || !Number.isNaN(maxPrice)) {
-            match.price = {}
-            if (!Number.isNaN(minPrice)) match.price.$gte = minPrice
-            if (!Number.isNaN(maxPrice)) match.price.$lte = maxPrice
+            match.price = {};
+            if (!Number.isNaN(minPrice)) match.price.$gte = minPrice;
+            if (!Number.isNaN(maxPrice)) match.price.$lte = maxPrice;
         }
-
-        const lookupPipeline = [
-            { $match: match },
-            {
-                $lookup: {
-                    from: 'users',
-                    let: { sellerId: '$seller' },
-                    pipeline: [
-                        // Aggregation variables must use $; a single $ reads a document field
-                        // and makes this seller lookup return no users.
-                        { $match: { $expr: { $eq: ['$_id', '$$sellerId'] } } },
-                        { $project: { _id: 1, firstname: 1, lastname: 1, profileImageUrl: 1, campus: 1 } }
-                    ],
-                    as: 'seller'
-                }
-            },
-            { $unwind: '$seller' },
-            {
-                $lookup: {
-                    from: 'campuses',
-                    localField: 'seller.campus',
-                    foreignField: '_id',
-                    as: 'sellerCampus'
-                }
-            },
-            { $unwind: { path: '$sellerCampus', preserveNullAndEmptyArrays: true } },
-            { $addFields: { 'seller.campus': '$sellerCampus' } },
-            { $project: { sellerCampus: 0 } }
-        ]
 
         if (campusId !== 'ALL') {
-            if (!mongoose.Types.ObjectId.isValid(campusId)) return res.status(400).json({ message: 'Invalid campus id' })
-            lookupPipeline.push({
-                $match: {
-                    'seller.campus._id': new mongoose.Types.ObjectId(campusId)
-                }
-            })
+            const campusSellerIds = await UserModel.find({
+                campus: new mongoose.Types.ObjectId(campusId)
+            }).distinct('_id');
+            match.seller = match.seller
+                ? { $in: campusSellerIds, $ne: match.seller.$ne }
+                : { $in: campusSellerIds };
         }
 
-        // Sort stage — cursor mode always sorts by _id desc for consistency
-        const sortStage = after
-            ? { _id: -1 }                           // cursor pagination: always newest-first by _id
+        if (after) match._id = { $lt: new mongoose.Types.ObjectId(after) };
+
+        const sort = after
+            ? { _id: -1 }
             : sortBy === 'price_asc'
-                ? { price: 1 }
+                ? { price: 1, _id: -1 }
                 : sortBy === 'price_desc'
-                    ? { price: -1 }
+                    ? { price: -1, _id: -1 }
                     : sortBy === 'rating_desc'
-                        ? { rating: -1 }
-                        : { createdAt: -1 }         // offset pagination: honour sortBy
+                        ? { rating: -1, _id: -1 }
+                        : { createdAt: -1, _id: -1 };
 
-        lookupPipeline.push({ $sort: sortStage })
+        const totalItems = after ? 0 : await ItemModel.countDocuments(match);
+        const totalPages = after ? 1 : Math.max(Math.ceil(totalItems / limit), 1);
 
-        // ── Offset pagination (AllProducts page numbers) ───────────────────────
-        // Only run count + skip when NOT in cursor mode
-        let totalItems = 0
-        let totalPages = 1
+        let itemsQuery = ItemModel.find(match)
+            .sort(sort)
+            .populate({
+                path: 'seller',
+                select: 'firstname lastname profileImageUrl campus',
+                populate: { path: 'campus', select: 'campusName city' }
+            })
+            .lean();
 
-        if (!after) {
-            const countResults = await ItemModel.aggregate([...lookupPipeline, { $count: 'count' }])
-            totalItems = countResults[0]?.count || 0
-            totalPages = Math.max(Math.ceil(totalItems / limit), 1)
-            lookupPipeline.push({ $skip: (page - 1) * limit })
-        }
+        if (!after) itemsQuery = itemsQuery.skip((page - 1) * limit);
+        const items = await itemsQuery.limit(limit);
 
-        lookupPipeline.push({ $limit: limit })
-
-        const items = await ItemModel.aggregate(lookupPipeline)
-
-        res.status(200).json({
-            message: 'items',
+        return res.status(200).json({
+            message: 'Marketplace items fetched successfully',
             payload: {
                 items,
                 pagination: {
@@ -548,13 +527,12 @@ UserApi.get('/items', async (req, res) => {
                     totalItems
                 }
             }
-        })
+        });
     } catch (err) {
-        console.log(err)
-        res.status(500).json({ message: 'Failed to fetch items' })
+        console.error('Marketplace items fetch failed:', err);
+        return res.status(500).json({ message: 'Failed to fetch marketplace items' });
     }
 })
-
 
 // Estimate a listing price from recent active listings in the same category.
 // This is a transparent comparable-listing estimate, not a guaranteed market value.
