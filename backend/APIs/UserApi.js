@@ -488,7 +488,7 @@ UserApi.get('/items', async (req, res) => {
 
             if (sellerId) {
                 const belongsToCampus = campusSellerIds.some(id => id.toString() === sellerId);
-                if (!belongsToCampus) match._id = { $in: [] };
+                if (!belongsToCampus) match.seller = { $in: [] };
             } else {
                 const excludedSeller = match.seller?.$ne;
                 match.seller = { $in: campusSellerIds };
