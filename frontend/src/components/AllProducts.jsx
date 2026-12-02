@@ -72,7 +72,8 @@ function AllProducts() {
                         sortBy,
                         page: currentPage,
                         limit: LIMIT
-                    }
+                    },
+                    withCredentials: true
                 })
                 const payload = res.data.payload || {}
                 setItems(payload.items || [])
