@@ -68,17 +68,17 @@ function Header() {
           <button onClick={() => setCouponBarDismissed(true)} aria-label="Dismiss coupon offer" className="rounded p-1 text-amber-800 hover:bg-amber-100"><FaTimes /></button>
         </div>
       )}
-      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white px-4 py-2.5 sm:px-6">
+      <header className="sticky top-0 z-50 border-b border-stone-200 bg-white/95 px-4 py-3 sm:px-8 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
           <button type="button" onClick={() => navigate('/')} className="flex items-center gap-2 rounded-lg" aria-label="CampusKart home">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm text-white"><FaShoppingBag /></span>
-            <span className="text-lg font-extrabold tracking-tight text-slate-900">CampusKart</span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-600 text-sm text-white"><FaShoppingBag /></span>
+            <span className="text-xl font-black tracking-[-0.06em] text-slate-950">CampusKart</span>
           </button>
 
           {isAuthenticated ? (
             <div className="flex items-center gap-1.5 sm:gap-2">
               <div className="relative">
-                <button type="button" onClick={() => setNotificationOpen(prev => !prev)} className="relative rounded-full p-2.5 text-slate-600 transition hover:bg-slate-100 hover:text-indigo-700" aria-label="View notifications">
+                <button type="button" onClick={() => setNotificationOpen(prev => !prev)} className="relative rounded-full p-2.5 text-slate-600 transition hover:bg-slate-100 hover:text-orange-700" aria-label="View notifications">
                   <FaBell size={16} />
                   {unreadCount > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">{unreadCount}</span>}
                 </button>
@@ -91,10 +91,10 @@ function Header() {
                     {notifications.length === 0 ? <p className="text-sm text-slate-500">No notifications yet.</p> : (
                       <ul className="space-y-2">
                         {notifications.slice(0, 6).map(note => (
-                          <li key={note._id} className={`rounded-xl border p-3 ${note.read ? 'border-slate-200 bg-slate-50' : 'border-indigo-200 bg-indigo-50'}`}>
+                          <li key={note._id} className={`rounded-xl border p-3 ${note.read ? 'border-slate-200 bg-slate-50' : 'border-orange-200 bg-orange-50'}`}>
                             <div className="flex items-start justify-between gap-2">
                               <div><p className="text-sm font-bold text-slate-900">{note.title}</p><p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">{note.message}</p></div>
-                              {!note.read && <button type="button" onClick={() => markNotificationRead(note._id)} className="shrink-0 text-xs font-bold text-indigo-700">Mark read</button>}
+                              {!note.read && <button type="button" onClick={() => markNotificationRead(note._id)} className="shrink-0 text-xs font-bold text-orange-700">Mark read</button>}
                             </div>
                           </li>
                         ))}
@@ -110,8 +110,8 @@ function Header() {
             </div>
           ) : (
             <nav className="flex items-center gap-2" aria-label="Guest navigation">
-              <button type="button" onClick={() => navigate('/login')} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-indigo-700">Sign in</button>
-              <button type="button" onClick={() => navigate('/register')} className="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-indigo-700">Get started</button>
+              <button type="button" onClick={() => navigate('/login')} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-orange-700">Sign in</button>
+              <button type="button" onClick={() => navigate('/register')} className="rounded-lg bg-orange-600 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-orange-700">Get started</button>
             </nav>
           )}
         </div>
