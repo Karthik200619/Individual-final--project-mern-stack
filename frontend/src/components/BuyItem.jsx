@@ -1,119 +1,113 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import MapLocationPicker from './MapLocationPicker'
 import axios from 'axios'
 import { showToast } from '../utils/toast'
 import { useParams, useNavigate } from 'react-router'
 import {
     FaArrowLeft,
+    FaArrowRight,
     FaMapMarkerAlt,
     FaMoneyBillWave,
     FaTruck,
     FaTag,
-    FaSpinner
+    FaSpinner,
+    FaCheckCircle,
+    FaBox,
+    FaCreditCard,
+    FaUniversity
 } from 'react-icons/fa'
+
+const API = 'https://individual-final-project-mern-stack.onrender.com'
+
+const fieldClass = 'w-full h-11 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 rounded-xl px-3 outline-none text-sm focus:border-indigo-500'
+const cardClass = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 md:p-6 shadow-sm'
 
 function BuyItem() {
     const { itemId } = useParams()
     const navigate = useNavigate()
-
     const [item, setItem] = useState(null)
     const [quantity, setQuantity] = useState(1)
     const [offerId, setOfferId] = useState('')
     const [negotiatedPrice, setNegotiatedPrice] = useState(null)
     const [deliveryType, setDeliveryType] = useState('pickup')
-    const [paymentMethod, setPaymentMethod] = useState('cash')
-    const [demoCardName, setDemoCardName] = useState('')
-    const [demoCardNumber, setDemoCardNumber] = useState('')
-    const [demoCardExpiry, setDemoCardExpiry] = useState('')
-    const [demoCardCvv, setDemoCardCvv] = useState('')
-    const [demoUpiId, setDemoUpiId] = useState('')
     const [meetupLocation, setMeetupLocation] = useState('')
     const [selectedCoordinates, setSelectedCoordinates] = useState(null)
     const [deliveryInstructions, setDeliveryInstructions] = useState('')
     const [locations, setLocations] = useState([])
     const [loading, setLoading] = useState(false)
-
-    // Coupon / Discount states
+    const [step, setStep] = useState(1)
     const [couponCode, setCouponCode] = useState('')
     const [discountPercentage, setDiscountPercentage] = useState(0)
     const [couponApplied, setCouponApplied] = useState(false)
     const [applyingCoupon, setApplyingCoupon] = useState(false)
 
     useEffect(() => {
-        // Read quantity from query parameter if it exists
         const queryParams = new URLSearchParams(window.location.search)
-        const qtyParam = queryParams.get('quantity')
+        const qtyParam = Number(queryParams.get('quantity'))
         const selectedOfferId = queryParams.get('offerId') || ''
         setOfferId(selectedOfferId)
-        if (qtyParam) setQuantity(Number(qtyParam))
+        if (Number.isFinite(qtyParam) && qtyParam > 0) setQuantity(qtyParam)
 
         const getItem = async () => {
             try {
-                const res = await axios.get(
-                    `https://individual-final-project-mern-stack.onrender.com/user-api/item/${itemId}`,
-                    {
-                        withCredentials: true
-                    }
-                )
-                setItem(res.data.payload)
+                const res = await axios.get(`${API}/user-api/item/${itemId}`, { withCredentials: true })
+                const fetchedItem = res.data.payload
+                setItem(fetchedItem)
 
                 if (selectedOfferId) {
-                    try {
-                        const offersRes = await axios.get('https://individual-final-project-mern-stack.onrender.com/user-api/offers/mine', { withCredentials: true })
-                        const acceptedOffer = (offersRes.data.payload || []).find(offer =>
-                            offer._id === selectedOfferId &&
-                            offer.status === 'accepted' &&
-                            (offer.item?._id || offer.item) === itemId
-                        )
-                        if (!acceptedOffer) {
-                            showToast('That offer is no longer accepted. Check your offers for the latest status.', 'error')
-                            navigate('/offers')
-                            return
-                        }
-                        setNegotiatedPrice(Number(acceptedOffer.offeredPrice))
-                        setQuantity(Number(acceptedOffer.quantity))
-                    } catch (offerError) {
-                        showToast(offerError.response?.data?.message || 'Could not verify accepted offer.', 'error')
+                    const offersRes = await axios.get(`${API}/user-api/offers/mine`, { withCredentials: true })
+                    const acceptedOffer = (offersRes.data.payload || []).find(offer =>
+                        offer._id === selectedOfferId &&
+                        offer.status === 'accepted' &&
+                        (offer.item?._id || offer.item) === itemId
+                    )
+                    if (!acceptedOffer) {
+                        showToast('That offer is no longer accepted. Check your offers for the latest status.', 'error')
                         navigate('/offers')
                         return
                     }
+                    setNegotiatedPrice(Number(acceptedOffer.offeredPrice))
+                    setQuantity(Number(acceptedOffer.quantity))
                 }
 
-                // filter locations based on category
-                const preferredLocations = res.data.payload.seller.campus.preferredDeliveryLocations.filter(
-                    loc => loc.categorySupport.includes(res.data.payload.category)
+                const preferredLocations = fetchedItem.seller?.campus?.preferredDeliveryLocations || []
+                const supportedLocations = preferredLocations.filter(loc =>
+                    (loc.categorySupport || []).includes(fetchedItem.category)
                 )
-
-                setLocations(preferredLocations)
-
-                if (preferredLocations.length > 0) {
-                    setMeetupLocation(preferredLocations[0].locationName)
-                }
-            }
-            catch (err) {
-                console.log(err)
+                setLocations(supportedLocations)
+                if (supportedLocations.length) setMeetupLocation(supportedLocations[0].locationName)
+            } catch (err) {
+                console.error(err)
+                showToast(err.response?.data?.message || 'Could not load this listing. Please try again.', 'error')
             }
         }
-
         getItem()
-    }, [itemId])
+    }, [itemId, navigate])
+
+    const unitPrice = negotiatedPrice ?? Number(item?.price || 0)
+    const subtotal = unitPrice * quantity
+    const discountAmount = Math.round((subtotal * discountPercentage) / 100)
+    const finalTotal = subtotal - discountAmount
+
+    const steps = [
+        { number: 1, label: 'Order details', icon: FaBox },
+        { number: 2, label: 'Delivery point', icon: FaMapMarkerAlt },
+        { number: 3, label: 'Payment', icon: FaCreditCard }
+    ]
 
     const applyCoupon = async () => {
-        if (!couponCode.trim()) return
+        if (!couponCode.trim() || !item) return
         try {
             setApplyingCoupon(true)
-            const res = await axios.post('https://individual-final-project-mern-stack.onrender.com/user-api/discount/apply', {
+            const res = await axios.post(`${API}/user-api/discount/apply`, {
                 code: couponCode,
                 itemId: item._id,
-                subtotal: item.price * quantity
-            }, {
-                withCredentials: true
-            })
+                subtotal
+            }, { withCredentials: true })
             setDiscountPercentage(res.data.payload.discountPercentage)
             setCouponApplied(true)
             showToast(`Coupon applied! ${res.data.payload.discountPercentage}% discount applied.`, 'success')
         } catch (err) {
-            console.log(err)
             showToast(err.response?.data?.message || 'Invalid coupon code', 'error')
             setDiscountPercentage(0)
             setCouponApplied(false)
@@ -122,65 +116,51 @@ function BuyItem() {
         }
     }
 
-    const placeOrder = async () => {
-        if (paymentMethod === 'card') {
-            const digits = demoCardNumber.replace(/\D/g, '')
-            if (!demoCardName.trim() || digits.length < 12 || !/^\d{2}\/\d{2}$/.test(demoCardExpiry) || !/^\d{3,4}$/.test(demoCardCvv)) {
-                showToast('Enter demo card details to continue. These details are not sent to a payment provider.', 'error')
-                return
-            }
-        }
-        if (paymentMethod === 'upi' && !/^[\w.\-]{2,}@[\w]{2,}$/.test(demoUpiId.trim())) {
-            showToast('Enter a demo UPI ID such as student@campuskart.', 'error')
+    const continueToDelivery = () => {
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > Number(item.quantity)) {
+            showToast(`Choose a quantity between 1 and ${item.quantity}.`, 'error')
             return
         }
+        setStep(2)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
 
+    const continueToPayment = () => {
+        if (!meetupLocation.trim()) {
+            showToast('Choose or enter a meetup/delivery point first.', 'error')
+            return
+        }
+        setStep(3)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+
+    const placeOrder = async () => {
+        if (loading) return
         try {
             setLoading(true)
-            // Small delay to make the prototype checkout feel like a payment confirmation.
-            if (paymentMethod !== 'cash') {
-                await new Promise(resolve => setTimeout(resolve, 900))
-            }
-            const orderResponse = await axios.post(
-                `https://individual-final-project-mern-stack.onrender.com/user-api/buyitem/${itemId}`,
-                {
-                    quantity,
-                    offerId: offerId || undefined,
-                    deliveryType,
-                    meetupLocation,
-                    locationCoordinates: selectedCoordinates,
-                    paymentMethod,
-                    deliveryInstructions,
-                    discountCode: couponApplied ? couponCode.toUpperCase().trim() : undefined
-                },
-                {
-                    withCredentials: true
-                }
-            )
+            await axios.post(`${API}/user-api/buyitem/${itemId}`, {
+                quantity,
+                offerId: offerId || undefined,
+                deliveryType,
+                meetupLocation,
+                locationCoordinates: selectedCoordinates,
+                paymentMethod: 'cash',
+                deliveryInstructions,
+                discountCode: couponApplied ? couponCode.toUpperCase().trim() : undefined
+            }, { withCredentials: true })
 
-            // Remove from cart if it was in cart
             try {
-                await axios.delete(`https://individual-final-project-mern-stack.onrender.com/user-api/cart/remove/${itemId}`, {
-                    withCredentials: true
-                })
+                await axios.delete(`${API}/user-api/cart/remove/${itemId}`, { withCredentials: true })
             } catch (cartErr) {
-                // If it wasn't in cart, it will just fail silently which is fine
-                console.log('Not in cart or failed removing:', cartErr.message)
+                console.log('Cart item was not present or could not be removed:', cartErr.message)
             }
 
-            if (paymentMethod === 'cash') {
-                showToast('Order placed successfully! Payment will be handled at the meetup.', 'success')
-            } else {
-                const reference = orderResponse.data?.payload?.demoTransactionId || 'CK-DEMO'
-                showToast(`Demo payment successful! No real money was charged. Reference: ${reference}`, 'success')
-            }
+            showToast('Order placed! Payment is due in person at the meetup.', 'success')
             navigate('/orders')
-        }
-        catch (err) {
-            console.log(err)
+        } catch (err) {
+            console.error(err)
             showToast(err.response?.data?.message || 'Failed to place order', 'error')
-        }
-        finally {
+        } finally {
             setLoading(false)
         }
     }
@@ -188,290 +168,170 @@ function BuyItem() {
     if (!item) {
         return (
             <div className='min-h-screen flex items-center justify-center dark:bg-slate-950 text-slate-800 dark:text-slate-200'>
-                <FaSpinner className="animate-spin text-indigo-650 text-3xl" />
+                <FaSpinner className="animate-spin text-indigo-600 text-3xl" />
             </div>
         )
     }
 
-    const unitPrice = negotiatedPrice ?? item.price
-    const subtotal = unitPrice * quantity
-    const discountAmount = Math.round((subtotal * discountPercentage) / 100)
-    const finalTotal = subtotal - discountAmount
-
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 pb-12 transition-colors duration-300">
-            {/* Header */}
-            <div className="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex items-center gap-3">
-                <button 
-                    onClick={() => navigate(-1)}
-                    className="p-2 hover:bg-slate-100 dark:hover:bg-slate-850 rounded-full transition"
-                >
-                    <FaArrowLeft className="text-slate-700 dark:text-slate-300" />
-                </button>
-                <h1 className="font-extrabold text-lg text-slate-900 dark:text-slate-50">
-                    Order Checkout
-                </h1>
-            </div>
-
-            <div className="max-w-2xl mx-auto p-4 md:p-6 space-y-6">
-                {/* Item Details Card */}
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm flex flex-col sm:flex-row gap-4">
-                    <img
-                        src={item.coverImage}
-                        alt={item.title}
-                        className="w-full sm:w-28 h-28 rounded-2xl object-cover border"
-                    />
-                    <div className="flex-1 min-w-0 flex flex-col justify-between">
-                        <div>
-                            <div className="flex justify-between items-start gap-2">
-                                <h2 className="font-bold text-base text-slate-950 dark:text-slate-550 truncate">
-                                    {item.title}
-                                </h2>
-                                <span className="text-indigo-650 dark:text-indigo-400 font-extrabold text-sm whitespace-nowrap">
-                                    ₹{unitPrice}
-                                </span>
-                            </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1">
-                                {item.description}
-                            </p>
-                            {negotiatedPrice !== null && <p className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">Agreed offer price · checkout must match the accepted offer</p>}
-                        </div>
-                        <p className="text-[10px] font-semibold text-slate-400 mt-2">
-                            Stock Available: {item.quantity}
-                        </p>
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 pb-12">
+            <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 md:px-6 py-4">
+                <div className="max-w-4xl mx-auto flex items-center gap-3">
+                    <button onClick={() => step > 1 ? setStep(step - 1) : navigate(-1)} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Go back">
+                        <FaArrowLeft />
+                    </button>
+                    <div>
+                        <h1 className="font-extrabold text-lg">Checkout</h1>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">A simple, secure CampusKart checkout</p>
                     </div>
                 </div>
+            </header>
 
-                {/* Configurations */}
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
-                    
-                    {/* Quantity */}
-                    <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Quantity</label>
-                        <input
-                            type="number"
-                            min="1"
-                            max={item.quantity}
-                            value={quantity}
-                            onChange={(e) => setQuantity(Math.max(1, Math.min(item.quantity, Number(e.target.value))))}
-                            className="w-full h-11 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 rounded-xl px-3 outline-none text-sm focus:border-indigo-500"
-                        />
-                    </div>
-
-                    {/* Delivery Type */}
-                    <div>
-                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                            <FaTruck className="text-indigo-550" /> Delivery Type
-                        </label>
-                        <select
-                            value={deliveryType}
-                            onChange={(e) => setDeliveryType(e.target.value)}
-                            className="w-full h-11 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 rounded-xl px-3 outline-none text-sm focus:border-indigo-500"
-                        >
-                            <option value="pickup">Self Pickup</option>
-                            <option value="campus_delivery">Deliver on Campus</option>
-                        </select>
-                    </div>
-
-                    {/* Meetup Location */}
-                    <div>
-                        <label className="flex items-center gap-1.5 text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                            <FaMapMarkerAlt className="text-indigo-550" /> Meetup Location
-                        </label>
-                        {locations.length > 0 ? (
-                            <select
-                                value={meetupLocation}
-                                onChange={(e) => setMeetupLocation(e.target.value)}
-                                className="w-full h-11 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 rounded-xl px-3 outline-none text-sm focus:border-indigo-500"
-                            >
-                                {locations.map((loc, index) => (
-                                    <option key={index} value={loc.locationName}>
-                                        {loc.locationName}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : (
-                            <input
-                                type="text"
-                                value={meetupLocation}
-                                onChange={(e) => setMeetupLocation(e.target.value)}
-                                placeholder="Enter coordinate details (e.g. Quad library entrance)"
-                                className="w-full h-11 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 rounded-xl px-3 outline-none text-sm focus:border-indigo-500"
-                                required
-                            />
-                        )}
-                    </div>
-
-                    <div className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
-                        <div>
-                            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Pin your meetup point</h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Choose a precise spot so the seller can find you easily. Your pin is shared with the seller for this order.</p>
+            <main className="max-w-4xl mx-auto p-4 md:p-6 space-y-6">
+                <nav className="grid grid-cols-3 gap-2" aria-label="Checkout progress">
+                    {steps.map(({ number, label, icon: Icon }) => (
+                        <div key={number} className={`rounded-2xl border p-3 flex items-center gap-2 ${step === number ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40' : step > number ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/20' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'}`}>
+                            <span className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center ${step > number ? 'bg-emerald-600 text-white' : step === number ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+                                {step > number ? <FaCheckCircle size={14} /> : <Icon size={14} />}
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block text-[10px] text-slate-500">STEP {number}</span>
+                                <span className="block text-xs md:text-sm font-bold truncate">{label}</span>
+                            </span>
                         </div>
-                        <MapLocationPicker
-                            selectedLocation={selectedCoordinates}
-                            onSelect={({ lat, lng, address }) => {
-                                setSelectedCoordinates({ lat, lng })
-                                setMeetupLocation(address)
-                            }}
-                        />
-                        {selectedCoordinates && (
-                            <div className="rounded-xl bg-indigo-50 dark:bg-indigo-950/30 px-3 py-2 text-xs text-indigo-700 dark:text-indigo-300">
-                                <strong>Pin selected:</strong> {meetupLocation}
-                                <div className="mt-1 text-[10px] opacity-80">{selectedCoordinates.lat}, {selectedCoordinates.lng}</div>
-                                <button type="button" onClick={() => setSelectedCoordinates(null)} className="mt-2 font-bold underline">Clear map pin</button>
-                            </div>
-                        )}
-                    </div>
+                    ))}
+                </nav>
 
-                    {/* Prototype payment gateway */}
-                    <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-950/40 dark:to-slate-900 p-4 space-y-4">
-                        <div className="flex items-start justify-between gap-3">
+                <section className={cardClass}>
+                    <div className="flex gap-4 items-center">
+                        <img src={item.coverImage} alt={item.title} className="w-20 h-20 md:w-24 md:h-24 rounded-2xl object-cover border border-slate-200 dark:border-slate-700" />
+                        <div className="min-w-0 flex-1">
+                            <h2 className="font-extrabold truncate">{item.title}</h2>
+                            <p className="text-sm text-slate-500 mt-1">₹{unitPrice.toLocaleString('en-IN')} per item</p>
+                            <p className="text-xs text-slate-400 mt-1">{item.quantity} available</p>
+                            {negotiatedPrice !== null && <p className="text-[11px] font-bold text-emerald-600 mt-1">Accepted offer price applied</p>}
+                        </div>
+                    </div>
+                </section>
+
+                {step === 1 && (
+                    <section className={cardClass + ' space-y-5'}>
+                        <div>
+                            <h2 className="text-xl font-extrabold">Choose your quantity</h2>
+                            <p className="text-sm text-slate-500 mt-1">Select how many units you want to order.</p>
+                        </div>
+                        <div className="flex items-center justify-between gap-4 rounded-2xl bg-slate-50 dark:bg-slate-950 p-4">
                             <div>
-                                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                                    <FaMoneyBillWave className="text-indigo-600 dark:text-indigo-400" /> Secure checkout
-                                </h3>
-                                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Choose a payment option for this prototype.</p>
+                                <p className="font-bold">Quantity</p>
+                                <p className="text-xs text-slate-500">Maximum {item.quantity} available</p>
                             </div>
-                            <span className="shrink-0 rounded-full bg-amber-100 dark:bg-amber-900/50 px-2.5 py-1 text-[10px] font-extrabold text-amber-800 dark:text-amber-200">DEMO MODE</span>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            {[
-                                { value: 'upi', label: 'UPI', detail: 'Demo UPI ID', icon: '↗' },
-                                { value: 'card', label: 'Card', detail: 'Fake card details', icon: '▣' },
-                                { value: 'cash', label: 'Cash', detail: 'Pay at meetup', icon: '₹' }
-                            ].map(option => (
-                                <button key={option.value} type="button" onClick={() => setPaymentMethod(option.value)}
-                                    className={`rounded-xl border p-3 text-left transition ${paymentMethod === option.value ? 'border-indigo-600 bg-indigo-100 dark:bg-indigo-900/60 ring-2 ring-indigo-500/20' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:border-indigo-300'}`}>
-                                    <span className="text-lg font-black text-indigo-600 dark:text-indigo-300">{option.icon}</span>
-                                    <span className="block text-sm font-bold text-slate-900 dark:text-slate-100 mt-1">{option.label}</span>
-                                    <span className="block text-[10px] text-slate-600 dark:text-slate-300">{option.detail}</span>
-                                </button>
-                            ))}
-                        </div>
-                        {paymentMethod === 'upi' && (
-                            <div className="space-y-2">
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Demo UPI ID</label>
-                                <input value={demoUpiId} onChange={e => setDemoUpiId(e.target.value)} placeholder="student@campuskart"
-                                    className="w-full h-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 text-sm outline-none focus:border-indigo-500" />
-                                <p className="text-[11px] text-slate-600 dark:text-slate-300">No UPI app opens and no payment is sent.</p>
+                            <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                                <button type="button" onClick={() => setQuantity(q => Math.max(1, q - 1))} className="w-11 h-11 font-bold hover:bg-slate-200 dark:hover:bg-slate-800" aria-label="Decrease quantity">−</button>
+                                <span className="w-12 text-center font-extrabold tabular-nums">{quantity}</span>
+                                <button type="button" onClick={() => setQuantity(q => Math.min(Number(item.quantity), q + 1))} className="w-11 h-11 font-bold hover:bg-slate-200 dark:hover:bg-slate-800" aria-label="Increase quantity" disabled={quantity >= Number(item.quantity)}>+</button>
                             </div>
-                        )}
-                        {paymentMethod === 'card' && (
-                            <div className="space-y-3">
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Cardholder name</label>
-                                <input value={demoCardName} onChange={e => setDemoCardName(e.target.value)} placeholder="CampusKart Demo"
-                                    autoComplete="off" className="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 text-sm outline-none focus:border-indigo-500" />
-                                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">Demo card number</label>
-                                <input value={demoCardNumber} onChange={e => setDemoCardNumber(e.target.value)} placeholder="4242 4242 4242 4242" inputMode="numeric" autoComplete="off"
-                                    className="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 text-sm outline-none focus:border-indigo-500" />
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Expiry (MM/YY)</label>
-                                        <input value={demoCardExpiry} onChange={e => setDemoCardExpiry(e.target.value)} placeholder="12/28" autoComplete="off"
-                                            className="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 text-sm outline-none focus:border-indigo-500" />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">CVV</label>
-                                        <input value={demoCardCvv} onChange={e => setDemoCardCvv(e.target.value)} placeholder="123" inputMode="numeric" autoComplete="off"
-                                            className="w-full h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 text-sm outline-none focus:border-indigo-500" />
-                                    </div>
-                                </div>
-                                <p className="text-[11px] text-slate-600 dark:text-slate-300">Use fake details only. These fields stay in this page and are never sent to the backend.</p>
-                            </div>
-                        )}
-                        {paymentMethod === 'cash' && <p className="text-xs text-slate-600 dark:text-slate-300">Pay the seller in person when you meet. No online payment simulation is needed.</p>}
-                        <div className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-                            <span className="text-emerald-600 dark:text-emerald-400">●</span>
-                            <span>Prototype only · no real money · no payment provider connected</span>
                         </div>
-                    </div>
 
-                    {/* Instructions */}
-                    <div>
-                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Instructions for meetup/delivery</label>
-                        <textarea
-                            rows="3"
-                            value={deliveryInstructions}
-                            onChange={(e) => setDeliveryInstructions(e.target.value)}
-                            className="w-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 rounded-xl p-3 outline-none text-sm focus:border-indigo-500"
-                            placeholder="e.g., I'll be wearing a red jacket, see you by 4 PM..."
-                        />
-                    </div>
-                </div>
+                        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                            <label className="flex items-center gap-2 text-sm font-bold"><FaTag className="text-indigo-500" /> Have a coupon?</label>
+                            <div className="flex gap-2">
+                                <input value={couponCode} onChange={e => setCouponCode(e.target.value)} disabled={couponApplied} placeholder="Enter coupon code" className={fieldClass + ' uppercase'} />
+                                {couponApplied ? (
+                                    <button type="button" onClick={() => { setCouponApplied(false); setDiscountPercentage(0); setCouponCode('') }} className="px-4 rounded-xl bg-red-50 text-red-600 text-sm font-bold">Remove</button>
+                                ) : (
+                                    <button type="button" onClick={applyCoupon} disabled={applyingCoupon || !couponCode.trim()} className="px-4 rounded-xl bg-indigo-600 text-white text-sm font-bold disabled:opacity-50">{applyingCoupon ? 'Applying…' : 'Apply'}</button>
+                                )}
+                            </div>
+                        </div>
 
-                {/* Coupon Code Panel */}
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                        <FaTag className="text-indigo-550" /> Apply Coupon
-                    </label>
-                    <div className="flex gap-2">
-                        <input
-                            type="text"
-                            value={couponCode}
-                            onChange={(e) => setCouponCode(e.target.value)}
-                            placeholder="e.g. CAMPUS20"
-                            className="flex-1 h-11 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 rounded-xl px-3 outline-none text-sm focus:border-indigo-500 uppercase"
-                            disabled={couponApplied}
-                        />
-                        {couponApplied ? (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setCouponApplied(false)
-                                    setDiscountPercentage(0)
-                                    setCouponCode('')
-                                }}
-                                className="h-11 px-4 bg-red-100 hover:bg-red-200 dark:bg-red-950 dark:hover:bg-red-900 text-red-650 text-xs font-bold rounded-xl transition"
-                            >
-                                Remove
+                        <div className="space-y-2 border-t border-slate-100 dark:border-slate-800 pt-4">
+                            <div className="flex justify-between text-sm text-slate-500"><span>Subtotal ({quantity} × ₹{unitPrice})</span><span>₹{subtotal.toLocaleString('en-IN')}</span></div>
+                            {couponApplied && <div className="flex justify-between text-sm text-emerald-600"><span>Discount ({discountPercentage}%)</span><span>−₹{discountAmount.toLocaleString('en-IN')}</span></div>}
+                            <div className="flex justify-between font-extrabold text-lg"><span>Total</span><span className="text-indigo-600">₹{finalTotal.toLocaleString('en-IN')}</span></div>
+                        </div>
+                        <button onClick={continueToDelivery} className="w-full h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center justify-center gap-2">Continue to delivery <FaArrowRight /></button>
+                    </section>
+                )}
+
+                {step === 2 && (
+                    <section className={cardClass + ' space-y-5'}>
+                        <div>
+                            <h2 className="text-xl font-extrabold">Where should you meet?</h2>
+                            <p className="text-sm text-slate-500 mt-1">Choose a campus meetup point or arrange a campus delivery.</p>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-bold mb-2"><FaTruck className="inline mr-2 text-indigo-500" />Fulfilment option</label>
+                            <div className="grid sm:grid-cols-2 gap-3">
+                                {[{ value: 'pickup', label: 'Self pickup', desc: 'Meet the seller at an agreed campus point' }, { value: 'campus_delivery', label: 'Campus delivery', desc: 'Ask the seller to bring it to your location' }].map(option => (
+                                    <button key={option.value} type="button" onClick={() => setDeliveryType(option.value)} className={`text-left p-4 rounded-2xl border ${deliveryType === option.value ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 ring-2 ring-indigo-500/10' : 'border-slate-200 dark:border-slate-700'}`}>
+                                        <span className="block font-bold">{option.label}</span><span className="block text-xs text-slate-500 mt-1">{option.desc}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-bold mb-2"><FaMapMarkerAlt className="inline mr-2 text-indigo-500" />Meetup / delivery point</label>
+                            {locations.length > 0 ? (
+                                <select value={meetupLocation} onChange={e => setMeetupLocation(e.target.value)} className={fieldClass}>
+                                    {locations.map((loc, index) => <option key={index} value={loc.locationName}>{loc.locationName}</option>)}
+                                    <option value="other">Enter another point</option>
+                                </select>
+                            ) : null}
+                            {(!locations.length || meetupLocation === 'other') && (
+                                <input value={meetupLocation === 'other' ? '' : meetupLocation} onChange={e => setMeetupLocation(e.target.value)} placeholder="e.g. Main library entrance, Block A" className={fieldClass} />
+                            )}
+                        </div>
+                        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+                            <div><h3 className="font-bold">Pin the exact point (optional)</h3><p className="text-xs text-slate-500 mt-1">The pin helps the seller find you easily.</p></div>
+                            <MapLocationPicker selectedLocation={selectedCoordinates} onSelect={({ lat, lng, address }) => { setSelectedCoordinates({ lat, lng }); setMeetupLocation(address) }} />
+                            {selectedCoordinates && <div className="text-xs text-indigo-600 dark:text-indigo-300">Pinned: {meetupLocation} ({selectedCoordinates.lat}, {selectedCoordinates.lng}) <button type="button" onClick={() => setSelectedCoordinates(null)} className="underline font-bold ml-2">Clear pin</button></div>}
+                        </div>
+                        <div>
+                            <label className="block text-sm font-bold mb-2">Instructions for the seller (optional)</label>
+                            <textarea rows="3" value={deliveryInstructions} onChange={e => setDeliveryInstructions(e.target.value)} placeholder="Add a landmark, preferred time, or other useful details…" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-3 text-sm outline-none focus:border-indigo-500" />
+                        </div>
+                        <div className="flex gap-3">
+                            <button onClick={() => setStep(1)} className="h-12 px-5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold">Back</button>
+                            <button onClick={continueToPayment} className="h-12 flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center justify-center gap-2">Continue to payment <FaArrowRight /></button>
+                        </div>
+                    </section>
+                )}
+
+                {step === 3 && (
+                    <section className={cardClass + ' space-y-5'}>
+                        <div>
+                            <h2 className="text-xl font-extrabold">Payment method</h2>
+                            <p className="text-sm text-slate-500 mt-1">Choose how you plan to pay for this order.</p>
+                        </div>
+                        <div className="rounded-2xl border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 p-4 flex gap-3">
+                            <span className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center text-emerald-700"><FaMoneyBillWave /></span>
+                            <div className="flex-1"><p className="font-extrabold">Pay at meetup (Cash)</p><p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Place your order now and pay the seller in person when you receive the item.</p><span className="inline-block mt-2 text-[10px] font-extrabold tracking-wide text-emerald-700 dark:text-emerald-300">AVAILABLE NOW</span></div>
+                            <FaCheckCircle className="text-emerald-600 mt-1" />
+                        </div>
+                        <div className="space-y-3">
+                            <p className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Online payment options</p>
+                            <div className="grid sm:grid-cols-2 gap-3">
+                                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 opacity-60"><div className="flex items-center gap-3"><FaUniversity className="text-xl" /><div><p className="font-bold text-sm">UPI</p><p className="text-xs text-slate-500">Google Pay, PhonePe, Paytm</p></div></div><span className="text-[10px] font-bold text-amber-600 mt-3 inline-block">COMING SOON</span></div>
+                                <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 opacity-60"><div className="flex items-center gap-3"><FaCreditCard className="text-xl" /><div><p className="font-bold text-sm">Credit / Debit card</p><p className="text-xs text-slate-500">Visa, Mastercard and RuPay</p></div></div><span className="text-[10px] font-bold text-amber-600 mt-3 inline-block">COMING SOON</span></div>
+                            </div>
+                        </div>
+                        <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 p-4 space-y-2">
+                            <h3 className="font-extrabold">Order summary</h3>
+                            <div className="flex justify-between text-sm text-slate-500"><span>{item.title} × {quantity}</span><span>₹{subtotal.toLocaleString('en-IN')}</span></div>
+                            {couponApplied && <div className="flex justify-between text-sm text-emerald-600"><span>Coupon discount</span><span>−₹{discountAmount.toLocaleString('en-IN')}</span></div>}
+                            <div className="flex justify-between border-t border-slate-200 dark:border-slate-800 pt-3 font-extrabold text-lg"><span>Total due at meetup</span><span className="text-indigo-600">₹{finalTotal.toLocaleString('en-IN')}</span></div>
+                            <div className="text-xs text-slate-500 pt-1"><FaMapMarkerAlt className="inline mr-1" />{meetupLocation} · {deliveryType === 'pickup' ? 'Self pickup' : 'Campus delivery'}</div>
+                        </div>
+                        <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/20 p-3 text-xs text-amber-800 dark:text-amber-200">Online payments are not connected yet. No card or UPI details are requested and no online payment will be simulated. You can complete this demo order with payment at meetup.</div>
+                        <div className="flex gap-3">
+                            <button onClick={() => setStep(2)} disabled={loading} className="h-12 px-5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold">Back</button>
+                            <button onClick={placeOrder} disabled={loading} className="h-12 flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center justify-center gap-2 disabled:opacity-60">
+                                {loading ? <><FaSpinner className="animate-spin" /> Placing order…</> : <>Place order · ₹{finalTotal.toLocaleString('en-IN')}</>}
                             </button>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={applyCoupon}
-                                disabled={applyingCoupon || !couponCode.trim()}
-                                className="h-11 px-5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:text-slate-400"
-                            >
-                                Apply
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                {/* Total Invoice Details */}
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-3">
-                    <div className="flex justify-between text-xs text-slate-500">
-                        <span>Items Subtotal:</span>
-                        <span>₹{subtotal}</span>
-                    </div>
-                    {couponApplied && (
-                        <div className="flex justify-between text-xs text-emerald-500">
-                            <span>Discount ({discountPercentage}%):</span>
-                            <span>-₹{discountAmount}</span>
                         </div>
-                    )}
-                    <div className="flex justify-between items-center pt-3 border-t border-slate-100 dark:border-slate-850">
-                        <span className="font-extrabold text-base">Amount Payable:</span>
-                        <span className="text-indigo-650 dark:text-indigo-450 font-black text-xl">₹{finalTotal}</span>
-                    </div>
-                </div>
-
-                {/* Purchase Action Trigger */}
-                <button
-                    onClick={placeOrder}
-                    disabled={loading}
-                    className="w-full h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl flex items-center justify-center transition shadow-md disabled:bg-slate-200 dark:disabled:bg-slate-800 disabled:cursor-not-allowed"
-                >
-                    {loading ? (
-                        <div className="flex items-center gap-2">
-                            <FaSpinner className="animate-spin text-white" />
-                            Placing Order...
-                        </div>
-                    ) : (
-                        paymentMethod === 'cash' ? 'Place Order' : 'Pay ₹' + finalTotal + ' (Demo)'
-                    )}
-                </button>
-            </div>
+                    </section>
+                )}
+            </main>
         </div>
     )
 }
