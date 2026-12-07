@@ -118,15 +118,16 @@ function Header() {
         </div>
       </header>
       {isAuthenticated && (
-        <nav className="sticky top-[60px] z-40 border-b border-slate-700 bg-[#232f3e] text-white shadow-sm" aria-label="Marketplace categories">
-          <div className="mx-auto flex max-w-7xl items-center gap-0 overflow-x-auto whitespace-nowrap px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="relative shrink-0">
+        <nav className="sticky top-[60px] z-[60] border-b border-slate-700 bg-[#232f3e] text-white shadow-sm" aria-label="Marketplace categories">
+          <div className="mx-auto flex max-w-7xl items-center px-3 whitespace-nowrap">
+            <div className="relative z-[70] shrink-0">
               <button type="button" onClick={() => setTodoOpen(value => !value)} aria-expanded={todoOpen}
+                aria-controls="campuskart-todo-menu"
                 className="flex items-center gap-2 border border-transparent px-3 py-3 text-sm font-bold hover:border-white/70">
                 ☰ <span>To Do</span> <FaChevronDown size={10} />
               </button>
               {todoOpen && (
-                <div className="absolute left-0 top-full z-50 mt-0 w-52 rounded-b-xl border border-slate-200 bg-white py-2 text-slate-800 shadow-xl">
+                <div id="campuskart-todo-menu" className="absolute left-0 top-full z-[80] mt-0 w-56 rounded-b-xl border border-slate-200 bg-white py-2 text-slate-800 shadow-xl">
                   {[
                     ['Browse & Buy', '/allproducts'],
                     ['Sell Item', '/additem'],
@@ -140,15 +141,17 @@ function Header() {
                 </div>
               )}
             </div>
-            {[
-              ['All Listings', 'ALL'], ['Books', 'BOOKS'], ['Electronics', 'ELECTRONICS'], ['Fashion', 'FASHION'],
-              ['Furniture', 'FURNITURE'], ['Sports', 'SPORTS'], ['Stationery', 'STATIONERY'], ['Others', 'OTHERS']
-            ].map(([label, category]) => (
-              <button key={category} type="button" onClick={() => { setTodoOpen(false); navigate('/userhome?category=' + category) }}
-                className="shrink-0 px-3 py-3 text-sm font-semibold text-slate-100 transition hover:border-b-2 hover:border-white hover:bg-white/10">
-                {label}
-              </button>
-            ))}
+            <div className="flex min-w-0 flex-1 items-center gap-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {[
+                ['All Listings', 'ALL'], ['Books', 'BOOKS'], ['Electronics', 'ELECTRONICS'], ['Fashion', 'FASHION'],
+                ['Furniture', 'FURNITURE'], ['Sports', 'SPORTS'], ['Stationery', 'STATIONERY'], ['Others', 'OTHERS']
+              ].map(([label, category]) => (
+                <button key={category} type="button" onClick={() => { setTodoOpen(false); navigate('/userhome?category=' + category) }}
+                  className="shrink-0 px-3 py-3 text-sm font-semibold text-slate-100 transition hover:border-b-2 hover:border-white hover:bg-white/10">
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </nav>
       )}
