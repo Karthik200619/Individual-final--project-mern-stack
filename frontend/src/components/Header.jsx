@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useLocation } from 'react-router'
 import { useAuth } from '../store/authStore'
-import { FaShoppingBag, FaBell, FaSignOutAlt, FaUserCircle, FaTimes, FaChevronDown } from 'react-icons/fa'
+import { FaShoppingBag, FaBell, FaSignOutAlt, FaUserCircle, FaTimes, FaChevronDown, FaSearch } from 'react-icons/fa'
 import axios from 'axios'
 
 function Header() {
   const { isAuthenticated, currentUser, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [marketSearch, setMarketSearch] = useState('')
   const [activeCoupons, setActiveCoupons] = useState([])
   const [couponBarDismissed, setCouponBarDismissed] = useState(false)
   const [notificationOpen, setNotificationOpen] = useState(false)
@@ -44,6 +46,21 @@ function Header() {
     fetchNotifications()
     fetchCoupons()
   }, [isAuthenticated])
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    setMarketSearch(params.get('q') || '')
+  }, [location.search])
+
+  const submitMarketplaceSearch = (event) => {
+    event.preventDefault()
+    const params = new URLSearchParams(location.search)
+    params.set('category', params.get('category') || 'ALL')
+    if (marketSearch.trim()) params.set('q', marketSearch.trim())
+    else params.delete('q')
+    setTodoOpen(false)
+    navigate('/userhome?' + params.toString())
+  }
 
   const unreadCount = notifications.filter(note => !note.read).length
 
@@ -141,12 +158,16 @@ function Header() {
                 </div>
               )}
             </div>
+            <form onSubmit={submitMarketplaceSearch} className="mx-2 flex min-w-[190px] max-w-xs flex-1 items-center overflow-hidden rounded-md bg-white">
+              <input value={marketSearch} onChange={event => setMarketSearch(event.target.value)} aria-label="Search marketplace" placeholder="Search products..." className="h-9 min-w-0 flex-1 px-3 text-sm text-slate-800 outline-none" />
+              <button type="submit" aria-label="Search" className="flex h-9 w-10 shrink-0 items-center justify-center bg-orange-500 text-white hover:bg-orange-600"><FaSearch size={14} /></button>
+            </form>
             <div className="flex min-w-0 flex-1 items-center gap-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {[
                 ['All Listings', 'ALL'], ['Books', 'BOOKS'], ['Electronics', 'ELECTRONICS'], ['Fashion', 'FASHION'],
                 ['Furniture', 'FURNITURE'], ['Sports', 'SPORTS'], ['Stationery', 'STATIONERY'], ['Others', 'OTHERS']
               ].map(([label, category]) => (
-                <button key={category} type="button" onClick={() => { setTodoOpen(false); navigate('/userhome?category=' + category) }}
+                <button key={category} type="button" onClick={() => { setTodoOpen(false); const params = new URLSearchParams(location.search); params.set('category', category); params.delete('q'); setMarketSearch(''); navigate('/userhome?' + params.toString()) }}
                   className="shrink-0 px-3 py-3 text-sm font-semibold text-slate-100 transition hover:border-b-2 hover:border-white hover:bg-white/10">
                   {label}
                 </button>
