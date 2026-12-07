@@ -147,19 +147,13 @@ function UserHome() {
         <div className="space-y-8">
 
             {/* Top Greeting Dashboard Header */}
-            <div className="p-6 md:p-8 rounded-3xl border border-slate-200 dark:border-slate-800 !bg-white dark:!bg-slate-900 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-6 relative overflow-hidden transition-all duration-300">
+            <div className="px-4 py-3 md:px-5 md:py-4 rounded-2xl border border-slate-200 dark:border-slate-800 !bg-white dark:!bg-slate-900 shadow-sm flex items-center relative overflow-hidden transition-all duration-300">
                 <div className="absolute inset-0 opacity-5 dark:opacity-10 bg-[radial-gradient(#6366f1_1px,transparent_1px)]" style={{ backgroundSize: '16px 16px' }}></div>
 
-                <div className="relative z-10 space-y-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 animate-pulse-soft">
-                        <FaGraduationCap /> Verified Student Member
-                    </span>
+                <div className="relative z-10 space-y-1">
                     <h1 className="text-base md:text-lg font-bold text-slate-900 dark:text-slate-50">
                         Welcome back, {currentUser?.firstname || 'Student'}! 👋
                     </h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Find great deals, swap resources, and connect with your campus marketplace.
-                    </p>
                 </div>
 
 
@@ -274,6 +268,7 @@ function UserHome() {
                                         <span className="absolute top-3 left-3 text-[9px] font-extrabold tracking-wider bg-black/60 backdrop-blur-md text-white px-2 py-1 rounded-full uppercase">
                                             {item.category}
                                         </span>
+                                        {Number(item.quantity) <= 0 && <span className="absolute top-3 right-3 rounded-full bg-red-600 px-2.5 py-1 text-[10px] font-extrabold uppercase text-white shadow">Out of Stock</span>}
                                     </div>
 
                                     <div className="p-4 flex flex-col justify-between flex-grow">
@@ -294,7 +289,7 @@ function UserHome() {
                                         <div className="flex justify-between items-center pt-3 border-t border-slate-200 dark:border-slate-800 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                                             <span className="flex items-center gap-1">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                                Qty: {item.quantity}
+                                                {Number(item.quantity) > 0 ? `Qty: ${item.quantity}` : 'Out of Stock'}
                                             </span>
                                             <span>Active Listing</span>
                                         </div>
