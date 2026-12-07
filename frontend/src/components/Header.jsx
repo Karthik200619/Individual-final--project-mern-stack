@@ -87,14 +87,18 @@ function Header() {
         </div>
       )}
       <header className="sticky top-0 z-50 border-b border-stone-200 bg-white/95 px-4 py-3 sm:px-8 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <button type="button" onClick={() => navigate('/')} className="flex items-center gap-2 rounded-lg" aria-label="CampusKart home">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-600 text-sm text-white"><FaShoppingBag /></span>
             <span className="text-xl font-black tracking-[-0.06em] text-slate-950">CampusKart</span>
           </button>
 
           {isAuthenticated ? (
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <>
+            <p className="order-3 w-full text-center text-xs font-semibold text-slate-600 sm:order-none sm:w-auto sm:flex-1 sm:text-left sm:text-sm">
+              Welcome back, {currentUser?.firstname || 'Student'}! <span aria-hidden="true">👋</span>
+            </p>
+            <div className="ml-auto flex items-center gap-1.5 sm:ml-0 sm:gap-2">
               <div className="relative">
                 <button type="button" onClick={() => setNotificationOpen(prev => !prev)} className="relative rounded-full p-2.5 text-slate-600 transition hover:bg-slate-100 hover:text-orange-700" aria-label="View notifications">
                   <FaBell size={16} />
@@ -126,6 +130,7 @@ function Header() {
               </button>
               <button type="button" onClick={onLogout} aria-label="Log out" title="Log out" className="rounded-full p-2.5 text-slate-500 transition hover:bg-rose-50 hover:text-rose-700"><FaSignOutAlt size={16} /></button>
             </div>
+            </>
           ) : (
             <nav className="flex items-center gap-2" aria-label="Guest navigation">
               <button type="button" onClick={() => navigate('/login')} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 hover:text-orange-700">Sign in</button>
@@ -135,8 +140,8 @@ function Header() {
         </div>
       </header>
       {isAuthenticated && (
-        <nav className="sticky top-[60px] z-[60] border-b border-slate-700 bg-[#232f3e] text-white shadow-sm" aria-label="Marketplace categories">
-          <div className="mx-auto flex max-w-7xl items-center px-3 whitespace-nowrap">
+        <nav className="sticky top-0 z-[60] border-b border-slate-700 bg-[#232f3e] text-white shadow-sm sm:top-[60px]" aria-label="Marketplace categories">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-y-1 px-2 sm:flex-nowrap sm:px-3">
             <div className="relative z-[70] shrink-0">
               <button type="button" onClick={() => setTodoOpen(value => !value)} aria-expanded={todoOpen}
                 aria-controls="campuskart-todo-menu"
@@ -150,7 +155,11 @@ function Header() {
                     ['Sell Item', '/additem'],
                     ['My Listings', '/myitems'],
                     ['My Orders', '/orders'],
-                    ['Messages', '/messages']
+                    ['Seller Orders', '/seller-orders'],
+                    ['Offers & Bargaining', '/offers'],
+                    ['Messages', '/messages'],
+                    ['Cart', '/cart'],
+                    ['Help & Support', '/help-center']
                   ].map(([label, path]) => (
                     <button key={path} type="button" onClick={() => { setTodoOpen(false); navigate(path) }}
                       className="block w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-orange-50 hover:text-orange-700">{label}</button>
@@ -158,11 +167,11 @@ function Header() {
                 </div>
               )}
             </div>
-            <form onSubmit={submitMarketplaceSearch} className="mx-2 flex min-w-[190px] max-w-xs flex-1 items-center overflow-hidden rounded-md bg-white">
+            <form onSubmit={submitMarketplaceSearch} className="order-3 flex w-full min-w-0 items-center overflow-hidden rounded-md bg-white sm:order-none sm:mx-2 sm:w-auto sm:min-w-[180px] sm:max-w-xs sm:flex-1">
               <input value={marketSearch} onChange={event => setMarketSearch(event.target.value)} aria-label="Search marketplace" placeholder="Search products..." className="h-9 min-w-0 flex-1 px-3 text-sm text-slate-800 outline-none" />
               <button type="submit" aria-label="Search" className="flex h-9 w-10 shrink-0 items-center justify-center bg-orange-500 text-white hover:bg-orange-600"><FaSearch size={14} /></button>
             </form>
-            <div className="flex min-w-0 flex-1 items-center gap-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="order-4 flex w-full min-w-0 items-center gap-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-none sm:w-auto sm:flex-1">
               {[
                 ['All Listings', 'ALL'], ['Books', 'BOOKS'], ['Electronics', 'ELECTRONICS'], ['Fashion', 'FASHION'],
                 ['Furniture', 'FURNITURE'], ['Sports', 'SPORTS'], ['Stationery', 'STATIONERY'], ['Others', 'OTHERS']
