@@ -140,7 +140,7 @@ function Header() {
         </div>
       </header>
       {isAuthenticated && (
-        <nav className="sticky top-0 z-[60] border-b border-slate-700 bg-[#232f3e] text-white shadow-sm sm:top-[60px]" aria-label="Marketplace categories">
+        <nav className="sticky top-[88px] z-[60] border-b border-slate-700 bg-[#232f3e] text-white shadow-sm sm:top-[64px]" aria-label="Marketplace categories">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-y-1 px-2 sm:flex-nowrap sm:px-3">
             <div className="relative z-[70] shrink-0">
               <button type="button" onClick={() => setTodoOpen(value => !value)} aria-expanded={todoOpen}
