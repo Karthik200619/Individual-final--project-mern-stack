@@ -117,6 +117,7 @@ function BuyItem() {
     }
 
     const continueToDelivery = () => {
+        if (Number(item?.quantity) <= 0) { showToast('This item is out of stock and cannot be purchased.', 'error'); return }
         if (!Number.isInteger(quantity) || quantity < 1 || quantity > Number(item.quantity)) {
             showToast(`Choose a quantity between 1 and ${item.quantity}.`, 'error')
             return
@@ -135,7 +136,10 @@ function BuyItem() {
     }
 
     const placeOrder = async () => {
-        if (loading) return
+        if (loading || Number(item?.quantity) <= 0 || quantity < 1 || quantity > Number(item?.quantity)) {
+            showToast('This item is out of stock or the selected quantity is unavailable.', 'error')
+            return
+        }
         try {
             setLoading(true)
             await axios.post(`${API}/user-api/buyitem/${itemId}`, {
@@ -192,7 +196,7 @@ function BuyItem() {
                             <h2 className="font-extrabold mb-4">Your item</h2>
                             <div className="flex gap-3 items-center">
                                 <img src={item.coverImage} alt={item.title} className="w-20 h-20 rounded-xl object-cover bg-slate-100" />
-                                <div className="min-w-0"><p className="font-bold text-sm leading-snug">{item.title}</p><p className="text-xs text-emerald-600 font-semibold mt-1">In stock · {item.quantity} available</p><p className="font-extrabold mt-1">₹{unitPrice.toLocaleString('en-IN')}</p></div>
+                                <div className="min-w-0"><p className="font-bold text-sm leading-snug">{item.title}</p><p className={`text-xs font-semibold mt-1 ${Number(item.quantity) > 0 ? "text-emerald-600" : "text-red-600"}`}>{Number(item.quantity) > 0 ? `In stock · ${item.quantity} available` : "Out of Stock"}</p><p className="font-extrabold mt-1">₹{unitPrice.toLocaleString('en-IN')}</p></div>
                             </div>
                             {negotiatedPrice !== null && <p className="mt-3 text-xs text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg p-2">Accepted offer price applied</p>}
                         </section>
@@ -223,7 +227,7 @@ function BuyItem() {
                                     <div className="flex-1 flex flex-col justify-center">
                                         <h3 className="text-xl font-extrabold">{item.title}</h3>
                                         <p className="text-sm text-slate-500 mt-2">Seller: {item.seller?.name || item.seller?.username || 'CampusKart seller'}</p>
-                                        <p className="text-sm text-emerald-600 font-semibold mt-1">In Stock</p>
+                                        <p className={`text-sm font-semibold mt-1 ${Number(item.quantity) > 0 ? "text-emerald-600" : "text-red-600"}`}>{Number(item.quantity) > 0 ? "In Stock" : "Out of Stock"}</p>
                                         <p className="text-2xl font-extrabold mt-3">₹{unitPrice.toLocaleString('en-IN')}</p>
                                     </div>
                                 </div>
@@ -236,7 +240,7 @@ function BuyItem() {
                                     <label className="block font-bold text-sm"><FaTag className="inline text-orange-600 mr-2" />Discount code</label>
                                     <div className="flex gap-2"><input value={couponCode} onChange={e => setCouponCode(e.target.value)} disabled={couponApplied} placeholder="Enter coupon code" className={fieldClass + ' uppercase'} />{couponApplied ? <button type="button" onClick={() => { setCouponApplied(false); setDiscountPercentage(0); setCouponCode('') }} className="px-4 rounded-xl bg-red-50 text-red-600 text-sm font-bold">Remove</button> : <button type="button" onClick={applyCoupon} disabled={applyingCoupon || !couponCode.trim()} className="px-4 rounded-xl bg-orange-600 text-white text-sm font-bold disabled:opacity-50">{applyingCoupon ? 'Applying…' : 'Apply'}</button>}</div>
                                 </div>
-                                <button onClick={continueToDelivery} className="w-full h-12 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center justify-center gap-2">Continue to delivery <FaArrowRight /></button>
+                                <button onClick={continueToDelivery} disabled={Number(item.quantity) <= 0} className="w-full h-12 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-40">{Number(item.quantity) <= 0 ? "Out of Stock" : <>Continue to delivery <FaArrowRight /></>}</button>
                             </div>
                         )}
 
@@ -256,7 +260,7 @@ function BuyItem() {
                                 <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 opacity-70"><div className="flex items-center gap-3"><FaCreditCard className="text-xl" /><div><p className="font-bold text-sm">UPI / Card payments</p><p className="text-xs text-slate-500">Online payment integration is not connected yet.</p></div></div><span className="text-[10px] font-bold text-amber-600 mt-3 inline-block">COMING SOON</span></div>
                                 <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 p-4"><p className="font-bold">Meetup details</p><p className="text-sm text-slate-600 dark:text-slate-300 mt-2"><FaMapMarkerAlt className="inline mr-2 text-orange-600" />{meetupLocation} · {deliveryType === 'pickup' ? 'Self pickup' : 'Campus delivery'}</p></div>
                                 <p className="text-xs text-slate-500">No card or UPI details are collected. No online payment is simulated.</p>
-                                <div className="flex gap-3"><button onClick={() => setStep(2)} disabled={loading} className="h-12 px-5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold">Back</button><button onClick={placeOrder} disabled={loading} className="h-12 flex-1 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold disabled:opacity-60">{loading ? <><FaSpinner className="inline animate-spin mr-2" />Placing order…</> : <>Place order · ₹{finalTotal.toLocaleString('en-IN')}</>}</button></div>
+                                <div className="flex gap-3"><button onClick={() => setStep(2)} disabled={loading} className="h-12 px-5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold">Back</button><button onClick={placeOrder} disabled={loading || Number(item.quantity) <= 0 || quantity > Number(item.quantity)} className="h-12 flex-1 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold disabled:opacity-60">{loading ? <><FaSpinner className="inline animate-spin mr-2" />Placing order…</> : Number(item.quantity) <= 0 ? 'Out of Stock' : <>Place order · ₹{finalTotal.toLocaleString('en-IN')}</>}</button></div>
                             </div>
                         )}
                     </section>
