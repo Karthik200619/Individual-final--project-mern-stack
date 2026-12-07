@@ -144,7 +144,7 @@ function Header() {
               ['Books', 'BOOKS'], ['Electronics', 'ELECTRONICS'], ['Fashion', 'FASHION'],
               ['Furniture', 'FURNITURE'], ['Sports', 'SPORTS'], ['Stationery', 'STATIONERY'], ['Others', 'OTHERS']
             ].map(([label, category]) => (
-              <button key={category} type="button" onClick={() => navigate('/userhome?category=' + category)}
+              <button key={category} type="button" onClick={() => { setTodoOpen(false); navigate('/userhome?category=' + category) }}
                 className="shrink-0 px-3 py-3 text-sm font-semibold text-slate-100 transition hover:border-b-2 hover:border-white hover:bg-white/10">
                 {label}
               </button>
