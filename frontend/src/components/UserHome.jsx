@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useLocation } from 'react-router'
 import axios from 'axios'
 
 import {
@@ -15,37 +15,6 @@ import {
 } from 'react-icons/fa'
 
 import { useAuth } from '../store/authStore'
-
-const actions = [
-    {
-        title: "Sell Item",
-        icon: <FaPlusCircle />,
-        path: '/additem',
-        bg: 'rgba(99, 102, 241, 0.1)',
-        color: '#6366f1'
-    },
-    {
-        title: "My Listings",
-        icon: <FaBoxOpen />,
-        path: '/myitems',
-        bg: 'rgba(16, 185, 129, 0.1)',
-        color: '#10b981'
-    },
-    {
-        title: "My Orders",
-        icon: <FaShoppingCart />,
-        path: '/orders',
-        bg: 'rgba(245, 158, 11, 0.1)',
-        color: '#f59e0b'
-    },
-    {
-        title: "Messages",
-        icon: <FaComments />,
-        path: '/messages',
-        bg: 'rgba(239, 68, 68, 0.1)',
-        color: '#ef4444'
-    }
-]
 
 const categories = [
     { key: 'ALL', label: '🌟 All Listings' },
@@ -63,6 +32,7 @@ const LIMIT = 8
 function UserHome() {
     const { currentUser } = useAuth()
     const navigate = useNavigate()
+    const location = useLocation()
 
     const [items, setItems] = useState([])
     const [search, setSearch] = useState('')
@@ -99,11 +69,11 @@ function UserHome() {
     }, [currentPage, selectedCategory, aiResults])
 
     useEffect(() => {
-        const categoryFromUrl = new URLSearchParams(window.location.search).get('category')
+        const categoryFromUrl = new URLSearchParams(location.search).get('category')
         if (categories.some(category => category.key === categoryFromUrl)) {
             setSelectedCategory(categoryFromUrl)
         }
-    }, [])
+    }, [location.search])
 
     useEffect(() => {
         setCurrentPage(1)
@@ -166,33 +136,7 @@ function UserHome() {
 
             </div>
 
-            {/* Quick Actions Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {actions.map((item, index) => (
-                    <div
-                        key={index}
-                        onClick={() => navigate(item.path)}
-                        className="!bg-white dark:!bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 rounded-xl flex items-center gap-3 cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition duration-300 group"
-                    >
-                        <div
-                            className="w-9 h-9 rounded-lg flex items-center justify-center text-base transition-transform group-hover:scale-110"
-                            style={{ background: item.bg, color: item.color }}
-                        >
-                            {item.icon}
-                        </div>
-                        <div>
-                            <h3 className="font-bold text-xs text-slate-900 dark:text-slate-100 transition group-hover:text-indigo-500">
-                                {item.title}
-                            </h3>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                Access fast
-                            </p>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {/* Search and CTA */}
+            {/* Search */}
             <div className="space-y-4">
                 <div className="flex flex-col md:flex-row gap-4 items-center">
                     <div className="relative flex-1 w-full">
@@ -206,12 +150,6 @@ function UserHome() {
                             placeholder="Describe what you want... (e.g., 'physics textbook under 500')"
                         />
                     </div>
-                    <button
-                        onClick={() => navigate('/additem')}
-                        className="w-full md:w-auto h-12 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-100 dark:shadow-none flex items-center justify-center gap-2 whitespace-nowrap active:scale-95 transition"
-                    >
-                        <FaPlusCircle /> List a New Product
-                    </button>
                 </div>
 
                 {loading && (
