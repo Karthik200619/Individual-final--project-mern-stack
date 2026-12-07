@@ -59,7 +59,7 @@ const categories = [
     { key: 'OTHERS', label: '📦 Others' }
 ]
 
-const LIMIT = 10
+const LIMIT = 8
 
 function UserHome() {
     const { currentUser } = useAuth()
