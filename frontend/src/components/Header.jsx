@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { useAuth } from '../store/authStore'
-import { FaShoppingBag, FaBell, FaSignOutAlt, FaUserCircle, FaTimes } from 'react-icons/fa'
+import { FaShoppingBag, FaBell, FaSignOutAlt, FaUserCircle, FaTimes, FaChevronDown } from 'react-icons/fa'
 import axios from 'axios'
 
 function Header() {
@@ -11,6 +11,7 @@ function Header() {
   const [couponBarDismissed, setCouponBarDismissed] = useState(false)
   const [notificationOpen, setNotificationOpen] = useState(false)
   const [notifications, setNotifications] = useState([])
+  const [todoOpen, setTodoOpen] = useState(false)
 
   useEffect(() => {
     document.documentElement.classList.remove('dark')
@@ -116,6 +117,41 @@ function Header() {
           )}
         </div>
       </header>
+      {isAuthenticated && (
+        <nav className="sticky top-[60px] z-40 border-b border-slate-700 bg-[#232f3e] text-white shadow-sm" aria-label="Marketplace categories">
+          <div className="mx-auto flex max-w-7xl items-center gap-0 overflow-x-auto whitespace-nowrap px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="relative shrink-0">
+              <button type="button" onClick={() => setTodoOpen(value => !value)} aria-expanded={todoOpen}
+                className="flex items-center gap-2 border border-transparent px-3 py-3 text-sm font-bold hover:border-white/70">
+                ☰ <span>To Do</span> <FaChevronDown size={10} />
+              </button>
+              {todoOpen && (
+                <div className="absolute left-0 top-full z-50 mt-0 w-52 rounded-b-xl border border-slate-200 bg-white py-2 text-slate-800 shadow-xl">
+                  {[
+                    ['Browse & Buy', '/allproducts'],
+                    ['Sell Item', '/additem'],
+                    ['My Listings', '/myitems'],
+                    ['My Orders', '/orders'],
+                    ['Messages', '/messages']
+                  ].map(([label, path]) => (
+                    <button key={path} type="button" onClick={() => { setTodoOpen(false); navigate(path) }}
+                      className="block w-full px-4 py-2.5 text-left text-sm font-semibold hover:bg-orange-50 hover:text-orange-700">{label}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {[
+              ['Books', 'BOOKS'], ['Electronics', 'ELECTRONICS'], ['Fashion', 'FASHION'],
+              ['Furniture', 'FURNITURE'], ['Sports', 'SPORTS'], ['Stationery', 'STATIONERY'], ['Others', 'OTHERS']
+            ].map(([label, category]) => (
+              <button key={category} type="button" onClick={() => navigate('/userhome?category=' + category)}
+                className="shrink-0 px-3 py-3 text-sm font-semibold text-slate-100 transition hover:border-b-2 hover:border-white hover:bg-white/10">
+                {label}
+              </button>
+            ))}
+          </div>
+        </nav>
+      )}
     </>
   )
 }
