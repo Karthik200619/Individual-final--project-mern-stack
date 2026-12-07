@@ -95,10 +95,8 @@ function Header() {
 
           {isAuthenticated ? (
             <>
-            <p className="order-3 w-full text-center text-xs font-semibold text-slate-600 sm:order-none sm:w-auto sm:flex-1 sm:text-left sm:text-sm">
-              Welcome back, {currentUser?.firstname || 'Student'}! <span aria-hidden="true">👋</span>
-            </p>
-            <div className="ml-auto flex items-center gap-1.5 sm:ml-0 sm:gap-2">
+            <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:ml-0 sm:gap-2">
+              <span className="max-w-[112px] truncate text-right text-[11px] font-semibold leading-tight text-slate-700 sm:max-w-none sm:text-sm">Welcome back, {currentUser?.firstname || 'Student'}! 👋</span>
               <div className="relative">
                 <button type="button" onClick={() => setNotificationOpen(prev => !prev)} className="relative rounded-full p-2.5 text-slate-600 transition hover:bg-slate-100 hover:text-orange-700" aria-label="View notifications">
                   <FaBell size={16} />
@@ -142,7 +140,7 @@ function Header() {
       {isAuthenticated && (
         <nav className="sticky top-[88px] z-[60] border-b border-slate-700 bg-[#232f3e] text-white shadow-sm sm:top-[64px]" aria-label="Marketplace categories">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-y-1 px-2 sm:flex-nowrap sm:px-3">
-            <div className="relative z-[70] shrink-0">
+            <div className="relative z-[70] hidden shrink-0 sm:block">
               <button type="button" onClick={() => setTodoOpen(value => !value)} aria-expanded={todoOpen}
                 aria-controls="campuskart-todo-menu"
                 className="flex items-center gap-2 border border-transparent px-3 py-3 text-sm font-bold hover:border-white/70">
@@ -166,6 +164,18 @@ function Header() {
                   ))}
                 </div>
               )}
+            </div>
+            <div className="order-2 flex w-full min-w-0 items-center gap-1 overflow-x-auto border-t border-slate-600/70 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:hidden" aria-label="Mobile marketplace shortcuts">
+              {[
+                ['Home', '/userhome'], ['Explore', '/allproducts'], ['Sell', '/additem'],
+                ['Listings', '/myitems'], ['Orders', '/orders'], ['Seller orders', '/seller-orders'],
+                ['Offers', '/offers'], ['Messages', '/messages'], ['Help', '/help-center']
+              ].map(([label, path]) => (
+                <button key={path} type="button" onClick={() => navigate(path)}
+                  className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition ${location.pathname === path ? 'bg-orange-500 text-white' : 'text-white hover:bg-white/10'}`}>
+                  {label}
+                </button>
+              ))}
             </div>
             <form onSubmit={submitMarketplaceSearch} className="order-3 flex w-full min-w-0 items-center overflow-hidden rounded-md bg-white sm:order-none sm:mx-2 sm:w-auto sm:min-w-[180px] sm:max-w-xs sm:flex-1">
               <input value={marketSearch} onChange={event => setMarketSearch(event.target.value)} aria-label="Search marketplace" placeholder="Search products..." className="h-9 min-w-0 flex-1 px-3 text-sm text-slate-800 outline-none" />
