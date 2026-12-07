@@ -141,7 +141,7 @@ function Header() {
               )}
             </div>
             {[
-              ['Books', 'BOOKS'], ['Electronics', 'ELECTRONICS'], ['Fashion', 'FASHION'],
+              ['All Listings', 'ALL'], ['Books', 'BOOKS'], ['Electronics', 'ELECTRONICS'], ['Fashion', 'FASHION'],
               ['Furniture', 'FURNITURE'], ['Sports', 'SPORTS'], ['Stationery', 'STATIONERY'], ['Others', 'OTHERS']
             ].map(([label, category]) => (
               <button key={category} type="button" onClick={() => { setTodoOpen(false); navigate('/userhome?category=' + category) }}
