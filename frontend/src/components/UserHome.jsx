@@ -3,10 +3,6 @@ import { useNavigate, useLocation } from 'react-router'
 import axios from 'axios'
 
 import {
-    FaPlusCircle,
-    FaBoxOpen,
-    FaShoppingCart,
-    FaComments,
     FaSearch,
     FaInbox,
     FaSpinner,
