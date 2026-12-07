@@ -10,7 +10,9 @@ import {
     FaSearch,
     FaGraduationCap,
     FaInbox,
-    FaSpinner
+    FaSpinner,
+    FaChevronLeft,
+    FaChevronRight
 } from 'react-icons/fa'
 
 import { useAuth } from '../store/authStore'
@@ -57,7 +59,7 @@ const categories = [
     { key: 'OTHERS', label: '📦 Others' }
 ]
 
-const LIMIT = 12
+const LIMIT = 10
 
 function UserHome() {
     const { currentUser } = useAuth()
@@ -68,76 +70,47 @@ function UserHome() {
     const [loading, setLoading] = useState(false)
     const [selectedCategory, setSelectedCategory] = useState('ALL')
 
-    // Cursor pagination states
-    const [lastId, setLastId] = useState(null)
-    const [hasMore, setHasMore] = useState(true)
-    const [loadingMore, setLoadingMore] = useState(false)
+    // Numbered pagination states
+    const [currentPage, setCurrentPage] = useState(1)
+    const [totalPages, setTotalPages] = useState(1)
+    const [totalItems, setTotalItems] = useState(0)
+    const [aiResults, setAiResults] = useState(null)
 
-    // Initial load
+    // Fetch one page of products. Category and page changes use the backend pagination.
     useEffect(() => {
+        if (aiResults !== null) return
         const getItems = async () => {
             try {
                 setLoading(true)
                 const res = await axios.get('https://individual-final-project-mern-stack.onrender.com/user-api/items', {
-                    params: { limit: LIMIT },
+                    params: { limit: LIMIT, page: currentPage, category: selectedCategory },
                     withCredentials: true
                 })
-                const fetched = res.data.payload?.items || []
-                setItems(fetched)
-                setLastId(fetched.length > 0 ? fetched[fetched.length - 1]._id : null)
-                setHasMore(fetched.length === LIMIT)
+                const payload = res.data.payload || {}
+                setItems(payload.items || [])
+                setTotalPages(payload.pagination?.totalPages || 1)
+                setTotalItems(payload.pagination?.totalItems || 0)
             } catch (err) {
-                console.log(err)
+                console.error('Unable to fetch marketplace products:', err)
             } finally {
                 setLoading(false)
             }
         }
         getItems()
-    }, [])
+    }, [currentPage, selectedCategory, aiResults])
 
-    // Load more (cursor-based)
-    const loadMore = async () => {
-        if (!hasMore || loadingMore) return
-        try {
-            setLoadingMore(true)
-            const res = await axios.get('https://individual-final-project-mern-stack.onrender.com/user-api/items', {
-                params: { limit: LIMIT, after: lastId },
-                withCredentials: true
-            })
-            const fetched = res.data.payload?.items || []
-            setItems(prev => [...prev, ...fetched])
-            setLastId(fetched.length > 0 ? fetched[fetched.length - 1]._id : lastId)
-            setHasMore(fetched.length === LIMIT)
-        } catch (err) {
-            console.log(err)
-        } finally {
-            setLoadingMore(false)
-        }
-    }
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [selectedCategory])
 
-    // AI search
+    // AI search results are paginated locally; normal listings use backend pagination.
     const searchWithAI = async (value) => {
         setSearch(value)
-
+        setCurrentPage(1)
         if (value.trim() === '') {
-            try {
-                setLoading(true)
-                const res = await axios.get('https://individual-final-project-mern-stack.onrender.com/user-api/items', {
-                    params: { limit: LIMIT },
-                    withCredentials: true
-                })
-                const fetched = res.data.payload?.items || []
-                setItems(fetched)
-                setLastId(fetched.length > 0 ? fetched[fetched.length - 1]._id : null)
-                setHasMore(fetched.length === LIMIT)
-            } catch (err) {
-                console.log(err)
-            } finally {
-                setLoading(false)
-            }
+            setAiResults(null)
             return
         }
-
         try {
             setLoading(true)
             const res = await axios.post(
@@ -145,20 +118,31 @@ function UserHome() {
                 { query: value },
                 { withCredentials: true }
             )
-            setItems(res.data.payload || [])
-            setHasMore(false) // no pagination during search
-            setLastId(null)
+            setAiResults(res.data.payload || [])
         } catch (err) {
-            console.log(err)
+            console.error('AI product search failed:', err)
+            setAiResults([])
         } finally {
             setLoading(false)
         }
     }
 
-    // Category filter (client-side on loaded items)
+    const sourceItems = aiResults !== null ? aiResults : items
     const filteredItems = selectedCategory === 'ALL'
-        ? items
-        : items.filter(item => item.category === selectedCategory)
+        ? sourceItems
+        : sourceItems.filter(item => item.category === selectedCategory)
+    const visibleItems = aiResults !== null
+        ? filteredItems.slice((currentPage - 1) * LIMIT, currentPage * LIMIT)
+        : filteredItems
+    const displayedTotalPages = aiResults !== null
+        ? Math.max(1, Math.ceil(filteredItems.length / LIMIT))
+        : totalPages
+    const displayedTotalItems = aiResults !== null ? filteredItems.length : totalItems
+
+    const changePage = (page) => {
+        setCurrentPage(Math.max(1, Math.min(displayedTotalPages, page)))
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
 
     return (
         <div className="space-y-8">
@@ -182,7 +166,7 @@ function UserHome() {
                 <div className="relative z-10 flex gap-4 w-full md:w-auto">
                     <div className="flex-1 md:flex-initial p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/10 text-center">
                         <span className="block text-xl font-bold text-indigo-600 dark:text-indigo-400">
-                            {items.length}
+                            {displayedTotalItems}
                         </span>
                         <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                             Loaded Deals
@@ -296,7 +280,7 @@ function UserHome() {
 
             {/* Product Grid */}
             <div>
-                {filteredItems.length === 0 && !loading ? (
+                {visibleItems.length === 0 && !loading ? (
                     <div className="text-center py-16 px-4 border border-dashed border-slate-200 dark:border-slate-800 !bg-white dark:!bg-slate-900 rounded-3xl max-w-md mx-auto">
                         <div className="w-16 h-16 rounded-full bg-indigo-50 dark:bg-indigo-950/20 text-indigo-500 flex items-center justify-center text-2xl mx-auto mb-4">
                             <FaInbox />
@@ -315,7 +299,7 @@ function UserHome() {
                 ) : (
                     <div className="space-y-8">
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                            {filteredItems.map((item) => (
+                            {visibleItems.map((item) => (
                                 <div
                                     key={item._id}
                                     onClick={() => navigate(`/item/${item._id}`)}
@@ -359,27 +343,40 @@ function UserHome() {
                             ))}
                         </div>
 
-                        {/* Load More button */}
-                        {hasMore && !search && (
-                            <div className="flex justify-center pt-2">
-                                <button
-                                    onClick={loadMore}
-                                    disabled={loadingMore}
-                                    className="flex items-center gap-2 px-8 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-bold rounded-2xl transition shadow-md shadow-indigo-100 dark:shadow-none active:scale-95"
-                                >
-                                    {loadingMore ? (
-                                        <><FaSpinner className="animate-spin" /> Loading...</>
-                                    ) : (
-                                        'Load More Products'
-                                    )}
-                                </button>
+                        {/* Numbered pagination */}
+                        {displayedTotalPages > 1 && (
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-200 pt-5">
+                                <p className="text-xs text-slate-500">
+                                    Showing <strong>{(currentPage - 1) * LIMIT + 1}</strong>–<strong>{Math.min(currentPage * LIMIT, displayedTotalItems)}</strong> of <strong>{displayedTotalItems}</strong> products
+                                </p>
+                                <nav className="flex items-center gap-1.5" aria-label="Product pages">
+                                    <button type="button" onClick={() => changePage(currentPage - 1)} disabled={currentPage === 1 || loading}
+                                        className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 hover:border-orange-400 disabled:opacity-40 disabled:cursor-not-allowed">
+                                        <FaChevronLeft className="inline mr-1" size={11}/> Previous
+                                    </button>
+                                    {Array.from({ length: displayedTotalPages }, (_, i) => i + 1)
+                                        .filter(page => page === 1 || page === displayedTotalPages || Math.abs(page - currentPage) <= 1)
+                                        .reduce((acc, page, index, arr) => {
+                                            if (index > 0 && page - arr[index - 1] > 1) acc.push('ellipsis-' + page)
+                                            acc.push(page)
+                                            return acc
+                                        }, [])
+                                        .map(page => typeof page === 'string'
+                                            ? <span key={page} className="px-1 text-slate-400">…</span>
+                                            : <button key={page} type="button" onClick={() => changePage(page)} aria-current={currentPage === page ? 'page' : undefined}
+                                                className={`h-10 min-w-10 rounded-xl border px-3 text-sm font-extrabold transition ${currentPage === page ? 'border-orange-600 bg-orange-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-orange-400 hover:text-orange-700'}`}>
+                                                {page}
+                                            </button>
+                                        )}
+                                    <button type="button" onClick={() => changePage(currentPage + 1)} disabled={currentPage === displayedTotalPages || loading}
+                                        className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 hover:border-orange-400 disabled:opacity-40 disabled:cursor-not-allowed">
+                                        Next <FaChevronRight className="inline ml-1" size={11}/>
+                                    </button>
+                                </nav>
                             </div>
                         )}
-
-                        {!hasMore && items.length > 0 && (
-                            <p className="text-center text-xs text-slate-400 dark:text-slate-600 pt-2">
-                                You've seen all available products 🎉
-                            </p>
+                        {displayedTotalPages <= 1 && displayedTotalItems > 0 && (
+                            <p className="text-center text-xs text-slate-400 pt-3">Showing all {displayedTotalItems} products</p>
                         )}
                     </div>
                 )}
