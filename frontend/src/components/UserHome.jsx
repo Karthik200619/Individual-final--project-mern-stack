@@ -112,19 +112,6 @@ function UserHome() {
     return (
         <div className="space-y-8">
 
-            {/* Top Greeting Dashboard Header */}
-            <div className="px-4 py-3 md:px-5 md:py-4 rounded-2xl border border-slate-200 dark:border-slate-800 !bg-white dark:!bg-slate-900 shadow-sm flex items-center relative overflow-hidden transition-all duration-300">
-                <div className="absolute inset-0 opacity-5 dark:opacity-10 bg-[radial-gradient(#6366f1_1px,transparent_1px)]" style={{ backgroundSize: '16px 16px' }}></div>
-
-                <div className="relative z-10 space-y-1">
-                    <h1 className="text-base md:text-lg font-bold text-slate-900 dark:text-slate-50">
-                        Welcome back, {currentUser?.firstname || 'Student'}! 👋
-                    </h1>
-                </div>
-
-
-            </div>
-
             {/* Product Grid */}
             <div>
                 {visibleItems.length === 0 && !loading ? (
