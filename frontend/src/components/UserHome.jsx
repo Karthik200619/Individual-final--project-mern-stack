@@ -3,7 +3,6 @@ import { useNavigate, useLocation } from 'react-router'
 import axios from 'axios'
 
 import {
-    FaSearch,
     FaInbox,
     FaSpinner,
     FaChevronLeft,
@@ -11,17 +10,6 @@ import {
 } from 'react-icons/fa'
 
 import { useAuth } from '../store/authStore'
-
-const categories = [
-    { key: 'ALL', label: '🌟 All Listings' },
-    { key: 'BOOKS', label: '📚 Books' },
-    { key: 'ELECTRONICS', label: '💻 Electronics' },
-    { key: 'FASHION', label: '👕 Fashion' },
-    { key: 'FURNITURE', label: '🛋️ Furniture' },
-    { key: 'SPORTS', label: '⚽ Sports' },
-    { key: 'STATIONERY', label: '✏️ Stationery' },
-    { key: 'OTHERS', label: '📦 Others' }
-]
 
 const LIMIT = 8
 
@@ -66,7 +54,7 @@ function UserHome() {
 
     useEffect(() => {
         const categoryFromUrl = new URLSearchParams(location.search).get('category')
-        if (categories.some(category => category.key === categoryFromUrl)) {
+        if (['ALL', 'BOOKS', 'ELECTRONICS', 'FASHION', 'FURNITURE', 'SPORTS', 'STATIONERY', 'OTHERS'].includes(categoryFromUrl)) {
             setSelectedCategory(categoryFromUrl)
         }
     }, [location.search])
@@ -74,6 +62,11 @@ function UserHome() {
     useEffect(() => {
         setCurrentPage(1)
     }, [selectedCategory])
+
+    useEffect(() => {
+        const query = new URLSearchParams(location.search).get('q') || ''
+        if (query !== search) searchWithAI(query)
+    }, [location.search])
 
     // AI search results are paginated locally; normal listings use backend pagination.
     const searchWithAI = async (value) => {
@@ -130,47 +123,6 @@ function UserHome() {
                 </div>
 
 
-            </div>
-
-            {/* Search */}
-            <div className="space-y-4">
-                <div className="flex flex-col md:flex-row gap-4 items-center">
-                    <div className="relative flex-1 w-full">
-                        <span className="absolute inset-y-0 left-0 pl-4 flex items-center text-gray-400">
-                            <FaSearch size={14} />
-                        </span>
-                        <input
-                            value={search}
-                            onChange={(e) => searchWithAI(e.target.value)}
-                            className="w-full h-12 pl-12 pr-4 border border-slate-200 dark:border-slate-800 !bg-white dark:!bg-slate-900 text-slate-900 dark:text-slate-50 rounded-2xl text-sm focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50 transition"
-                            placeholder="Describe what you want... (e.g., 'physics textbook under 500')"
-                        />
-                    </div>
-                </div>
-
-                {loading && (
-                    <div className="bg-indigo-500/5 border border-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-4 py-3.5 rounded-2xl text-sm font-medium animate-pulse flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-indigo-500 animate-ping"></span>
-                        Searching matching products...
-                    </div>
-                )}
-            </div>
-
-            {/* Category Pills */}
-            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none">
-                {categories.map((cat) => (
-                    <button
-                        key={cat.key}
-                        onClick={() => setSelectedCategory(cat.key)}
-                        className={`px-4 py-2 rounded-full text-xs font-bold transition whitespace-nowrap border
-                        ${selectedCategory === cat.key
-                                ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm shadow-indigo-100 dark:shadow-none'
-                                : '!bg-white dark:!bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-indigo-500 hover:border-indigo-300'
-                            }`}
-                    >
-                        {cat.label}
-                    </button>
-                ))}
             </div>
 
             {/* Product Grid */}
