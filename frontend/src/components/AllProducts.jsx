@@ -288,6 +288,7 @@ function AllProducts() {
                                             <span className="absolute top-3 left-3 text-[8px] font-extrabold tracking-wider bg-black/60 backdrop-blur-sm text-white px-2 py-0.5 rounded-full uppercase">
                                                 {item.category}
                                             </span>
+                                            {Number(item.quantity) <= 0 && <span className="absolute top-3 right-3 rounded-full bg-red-600 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-white shadow">Out of Stock</span>}
                                         </div>
                                         <div className="p-4 grow flex flex-col justify-between space-y-4">
                                             <div>
@@ -305,7 +306,7 @@ function AllProducts() {
                                                     <FaMapMarkerAlt className="text-indigo-500 shrink-0" />
                                                     {item.seller?.campus?.campusName || 'Campus'}
                                                 </span>
-                                                <span className="font-bold">Qty: {item.quantity}</span>
+                                                <span className={`font-bold ${Number(item.quantity) <= 0 ? "text-red-600" : ""}`}>{Number(item.quantity) > 0 ? `Qty: ${item.quantity}` : "Out of Stock"}</span>
                                             </div>
                                         </div>
                                     </div>
