@@ -99,6 +99,13 @@ function UserHome() {
     }, [currentPage, selectedCategory, aiResults])
 
     useEffect(() => {
+        const categoryFromUrl = new URLSearchParams(window.location.search).get('category')
+        if (categories.some(category => category.key === categoryFromUrl)) {
+            setSelectedCategory(categoryFromUrl)
+        }
+    }, [])
+
+    useEffect(() => {
         setCurrentPage(1)
     }, [selectedCategory])
 
