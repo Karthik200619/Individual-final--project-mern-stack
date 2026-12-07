@@ -57,7 +57,10 @@ function ItemCard() {
         getItem()
     }, [itemId])
 
+    const isOutOfStock = Number(item?.quantity) <= 0
+
     const handleAddToCart = async () => {
+        if (isOutOfStock) { showToast('This item is out of stock.', 'error'); return }
         try {
             await axios.post('https://individual-final-project-mern-stack.onrender.com/user-api/cart/add', {
                 itemId: item._id,
@@ -75,6 +78,7 @@ function ItemCard() {
     const submitOffer = async (e) => {
         e.preventDefault()
         const price = Number(offerPrice)
+        if (Number(item.quantity) <= 0) { showToast('This item is out of stock.', 'error'); return }
         if (!Number.isFinite(price) || price <= 0) {
             showToast('Enter a valid offer price.', 'error')
             return
@@ -300,6 +304,7 @@ function ItemCard() {
                         <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-850">
                             <FaBoxOpen className="text-indigo-500" />
                             <span>Stock Quantity: {item.quantity}</span>
+                            {isOutOfStock && <span className="ml-auto rounded-full bg-red-100 px-3 py-1 text-[10px] font-extrabold uppercase text-red-700 dark:bg-red-950/50 dark:text-red-300">Out of Stock</span>}
                         </div>
                     </div>
 
@@ -349,18 +354,20 @@ function ItemCard() {
                         </button>
                         <button
                             onClick={handleAddToCart}
-                            className="h-12 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold rounded-2xl flex items-center justify-center gap-2 transition"
+                            disabled={isOutOfStock}
+                            className="h-12 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 font-bold rounded-2xl flex items-center justify-center gap-2 transition disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             <FaShoppingCart /> Add to Cart
                         </button>
                         <button
                             onClick={() => navigate(`/buy/${item._id}`)}
-                            className="h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl flex items-center justify-center transition shadow-md shadow-indigo-100 dark:shadow-none"
+                            disabled={isOutOfStock}
+                            className="h-12 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl flex items-center justify-center transition shadow-md shadow-indigo-100 dark:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                            Buy Now
+                            {isOutOfStock ? 'Out of Stock' : 'Buy Now'}
                         </button>
                         <button
-                            disabled={item.seller?._id === currentUser?._id}
+                            disabled={isOutOfStock || item.seller?._id === currentUser?._id}
                             onClick={() => { setOfferPrice(String(item.price)); setShowOfferForm(value => !value) }}
                             className="h-12 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/70 text-amber-800 dark:text-amber-200 font-bold rounded-2xl flex items-center justify-center gap-2 transition disabled:cursor-not-allowed disabled:opacity-40"
                         >
